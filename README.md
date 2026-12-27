@@ -39,3 +39,18 @@ The in-app browser loaded the actual local dashboard for Phase 2. Two runs of DE
 During Phase 1, Edge 159 rendered the dashboard in an isolated test page assembled from the local assets. Checks covered selection, filters, empty results, draft retention, refusal, keyboard and pointer resizing, pane changes, light and dark themes with device changes, reset and mobile back navigation with focus and scroll restoration. Layout checks passed at 360, 820 and 1440 CSS pixels and at 720 pixels with a 2× device scale. The test page used fragment navigation and simulated storage. Direct Edge navigation to the server timed out in the test environment. Real reload persistence and browser zoom at 200% still need a normal browser check for T02 and T16.
 
 Phase 1 uses browser JavaScript, CSS and built-in Node modules because the package registry was unavailable. The proposed React and TypeScript stack remains open. Phase 2 uses the same local stack without additional dependencies.
+
+## Phase 4 recovery desk
+
+Run `node backend/server.mjs` with Node 26 and open [the local desk](http://127.0.0.1:5184). The desk is separate from the static Pages walkthrough. It stores fictional cases in ignored SQLite files. Use one server process per database. Keep it on loopback with synthetic data only.
+
+1. Select a waiting shipment. Try “kal shaam ko aana” with 12 Test Street, Mumbai, 400001. If tomorrow is Sunday, use “confirm delivery” and select an available slot. Only 400001 passes in practice mode.
+2. Inspect the address and reattempt before approving. Restart and refresh to check persistence. Use **Retry sync** after a failed write. Successful steps are checkpointed.
+3. Try “pay online” for operator review of a sandbox payment-mode change. No money is collected. “Call me” hands off to an operator. STOP locks contact immediately, even if syncing fails. Cross-shipment suppression depends on a shared customer identifier or phone. Without one, only the AWB is matched.
+4. Leave a waiting case alone. Contact is simulated at intake, with one reminder after 30 minutes and operator handoff after another 30 minutes while running.
+
+For sandbox mode, supply `TMS_KEY` through the server environment before launch. The desk polls open NDRs every minute. It expects an AWB per row and a boolean serviceable field for pin checks. Live sandbox access and response shapes remain unverified. Closed or externally changed shipments are not reconciled. Use test tenants only.
+
+Optional `LOCAL_MODEL` selects an installed Ollama model for internal hints. Only recognized language and intent categories enter the prompt. Rules control actions even if the model is offline. No live model run has been verified.
+
+Run `node --test frontend/dashboard.test.mjs backend/desk.test.mjs`. The 17 local checks include HTTP approval, restart recovery, suppression, mocked API failures and model input isolation.

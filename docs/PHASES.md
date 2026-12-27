@@ -13,3 +13,5 @@ The five-phase schedule below supersedes earlier numbering in the original guide
 ## Review script
 
 Use the current [README](../README.md) for the chat demo. Phase 4 adds sandbox verification. Phase 5 includes the final hosted review and submission. There are no further numbered phases.
+
+Phase 4 implementation and simulator checks passed locally. Live sandbox verification remains open. See the [recovery desk instructions](../README.md#phase-4-recovery-desk).
