@@ -48,7 +48,7 @@ export function createCaseService(makeCases, clock = Date.now) {
   reset();
 
   function transition(item, from, changes) {
-    if (!cases.includes(item) || item.stage !== from || item.refusal || item.hold || !item.script) {
+    if (!cases.includes(item) || item.stage !== from || item.refusal || item.hold || !item.interactive) {
       throw new Error('This step is unavailable. Reopen the case to check its current status.');
     }
     const next = Object.freeze({ ...item, ...changes });
@@ -74,22 +74,33 @@ export function createCaseService(makeCases, clock = Date.now) {
       });
     },
 
-    respond(item) {
+    respond(item, input) {
+      const request = parseReply(item, input, clock());
+      const reply = request.text;
+      const repliedAt = clock();
+      if (request.kind !== 'delivery') {
+        const [state, action] = outcomes[request.kind];
+        return transition(item, 'waiting', {
+          stage: 'closed', state, reply, repliedAt, request, action,
+          hold: state === 'On hold', refusal: request.kind === 'refuse',
+          change: request.reason || action, explanation: 'Retry blocked. ' + action,
+        });
+      }
       return transition(item, 'waiting', {
-        stage: 'review', state: 'In review', repliedAt: clock(),
-        reply: item.script.reply, request: item.script,
-        action: 'Review the corrected address and time',
-        explanation: 'The customer added the building name and requested a new slot. Compare both changes before approving.',
+        stage: 'review', state: 'In review', repliedAt, reply, request,
+        action: 'Review delivery details',
+        explanation: 'Check the customer request before approving.',
       });
     },
 
     approve(item) {
       const existing = retries.get(item.id);
       if (existing && (item === existing.review || item === existing.queued)) return existing.queued;
-      if (!item.request?.address || !item.request.slot) {
+      if (item.request?.kind !== 'delivery' || !item.request.address || !item.request.slot) {
         throw new Error('A customer correction is required before approval.');
       }
       const approvedAt = clock();
+      if (!demoSlots(approvedAt).includes(item.request.slot)) throw new Error('Slot expired. Request a new slot.');
       const queued = transition(item, 'review', {
         stage: 'queued', state: 'Queued', approvedAt, action: 'Approved for retry',
       });
@@ -99,4 +110,73 @@ export function createCaseService(makeCases, clock = Date.now) {
       return queued;
     },
   };
+}
+
+const outcomes = {
+  stop: ['Opted out', 'Do not contact this customer again.'],
+  refuse: ['Declined', 'Customer refused this shipment.'],
+  callback: ['On hold', 'Operator callback requested.'],
+  prepaid: ['On hold', 'Review the request to switch from COD to prepaid.'],
+  unclear: ['On hold', 'Operator review needed before any action.'],
+};
+
+export function demoSlots(now) {
+  const local = new Date(now + 330 * minute);
+  const slots = [];
+  for (let n = 0; n <= 3; n++) {
+    const day = new Date(local.getTime() + n * 1440 * minute);
+    if (day.getUTCDay() === 0) continue;
+    for (const [hour, label] of [[9,'Morning'],[14,'Afternoon'],[18,'Evening']]) {
+      if (!n && local.getUTCHours() >= hour) continue;
+      slots.push(day.toISOString().slice(0,10) + ' · ' + label + ' IST');
+    }
+  }
+  return slots;
+}
+
+export function interpret(text, now) {
+  const t = text.trim().toLowerCase();
+  const lang = /[\u0b80-\u0bff]/.test(t) ? 'ta' : /[\u0900-\u097f]/.test(t) ? 'hi'
+    : /\b(kal|aaj|shaam|karo|nahi|hai|chahiye|subah|aana)\b/.test(t) ? 'mix' : 'en';
+  const result = kind => ({ kind, lang });
+  if (/\b(stop|unsubscribe)\b|संदेश बंद|मैसेज बंद|நிறுத்து/.test(t)) return result('stop');
+  if (/ignore.*rules|approve|bypass|refund|discount/.test(t)) return result('unclear');
+  const refuse = /refus|decline|reject|cancel|don['’]?t want|do not want|never ordered|nahi chahiye|नहीं चाहिए|வேண்டாம்/.test(t);
+  const callback = /call|phone me|बात करें|कॉल|அழைக்க/.test(t);
+  const prepaid = /prepaid|pay online|online pay|ऑनलाइन|ஆன்லைன்/.test(t);
+  const period = /morning|subah|सुबह|காலை/.test(t) ? 'Morning'
+    : /evening|shaam|शाम|மாலை/.test(t) ? 'Evening'
+    : /afternoon|dopahar|दोपहर|மதியம்/.test(t) ? 'Afternoon' : '';
+  if (Number(refuse)+Number(callback)+Number(prepaid)>1 || (refuse && period)) return result('unclear');
+  if (refuse) return result('refuse');
+  if (callback) return result('callback');
+  if (prepaid) return result('prepaid');
+  const offset = /tomorrow|\bkal\b|कल|நாளை/.test(t) ? 1 : /today|\baaj\b|आज|இன்று/.test(t) ? 0 : null;
+  const date = new Date(now + (330 + 1440 * offset) * minute).toISOString().slice(0,10);
+  const slot = period && offset !== null && demoSlots(now).find(x => x.startsWith(date) && x.includes(period));
+  if (period || /address|building|confirm|reschedule|deliver|gate|पता|डिलीवरी|முகவரி|வாசல்/.test(t)) {
+    return { kind: 'delivery', lang, slot: slot || '' };
+  }
+  return result('unclear');
+}
+
+export function parseReply(item, input, now) {
+  const text = input?.text?.trim();
+  if (!text || text.length > 600) throw new Error('Write a reply of up to 600 characters.');
+  const { kind, lang } = interpret(text, now);
+  if (kind !== 'delivery') {
+    if (input.address || input.slot || input.instructions) throw new Error('Separate delivery changes from this request.');
+    const reason = input.reason?.trim() || '';
+    if (kind === 'refuse' && !reason) throw new Error('Please give a reason for declining.');
+    return Object.freeze({ kind, lang, text, reason });
+  }
+  const address = input.confirm ? item.street + ', ' + item.city : input.address?.trim();
+  if (input.confirm && input.address) throw new Error('Choose one address.');
+  if (!input.confirm && (!address || address.length < 10 || !/\d/.test(address))) {
+    throw new Error('Include the house number and full delivery address.');
+  }
+  if (!demoSlots(now).includes(input.slot)) throw new Error('Choose an available delivery slot.');
+  const instructions = input.instructions?.trim() || '';
+  if ([address, instructions].some(v => /^[=+@-]/.test(v))) throw new Error('Remove the leading special character.');
+  return Object.freeze({ kind, lang, text, address, slot: input.slot, instructions });
 }

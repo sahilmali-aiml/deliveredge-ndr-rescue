@@ -92,13 +92,26 @@
       <small>Shipment ending in 8042</small>
       <h3>Message from the delivery team</h3>
       <p id="outgoing"></p>
-      <h3>Scripted customer reply</h3>
-      <blockquote id="scripted"></blockquote>
-      <p class="fine">This sends a sample request to the operator for review. No delivery is booked.</p>
-      <form method="dialog">
-        <button value="cancel">Back</button>
-        <button id="submit-reply" class="primary" type="button">Submit reply</button>
-      </form>
+      <div id="chat-log" aria-live="polite"></div>
+      <div id="compose">
+        <div id="quick"></div>
+        <label for="reply-text">Your message · Fictional details only</label>
+        <textarea id="reply-text" rows="2" maxlength="600" placeholder="English, हिन्दी, Hinglish, தமிழ்"></textarea>
+      </div>
+      <div id="fields" hidden>
+        <div id="delivery-fields">
+          <label><input type="checkbox" id="same"> Confirm the original address</label>
+          <label id="address-label">Full address with building and house number<input id="new-location" maxlength="240"></label>
+          <label>Available slot<select id="window"></select></label>
+          <label>Instructions (optional)<input id="notes" maxlength="200"></label>
+        </div>
+        <label id="reason-label">Reason for refusal<input id="decline-reason" maxlength="180"></label>
+      </div>
+      <p id="chat-error" role="alert" hidden></p>
+      <div class="chat-actions">
+        <button id="leave">Back</button><button id="revise" hidden>Edit</button>
+        <button id="continue" class="primary">Send reply</button>
+      </div>
     </dialog>
     <dialog id="approval" class="flow-modal" aria-labelledby="approve-title">
       <div class="eyebrow">Operator review · Demo mode</div>
