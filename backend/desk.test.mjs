@@ -94,3 +94,17 @@ test('operator form reviews and approves a fictional shipment via HTTP',async t=
   const version=review.match(/name=version value="([^"]+)"/)[1];
   assert.match(await post({action:'approve',version}),/DE-8042 \/ done/);
 });
+
+test('a large poll resumes at the next page and honors nested language',async()=>{
+  const pages = [];
+  const desk = new Desk(':memory:',async path=>{
+    const page = Number(new URL('https://example.invalid'+path).searchParams.get('page'));
+    pages.push(page);
+    return {items:[{awb:'A'+page,customer:{preferred_language:'hi'}}],next_page:page===40?null:page+1};
+  });
+  await desk.poll();
+  assert.equal(pages.length,20);
+  await desk.poll();
+  assert.equal(new Set(pages).size,40);
+  assert.match(desk.list()[0].history[0].text,/डिलीवरी/);
+});

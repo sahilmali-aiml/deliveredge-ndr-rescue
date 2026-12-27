@@ -1,6 +1,14 @@
 # DeliverEdge AI
 A multilingual failed-delivery demo with rule-based customer chat and operator approval.
 
+[Try the public demo](https://sahilmali-aiml.github.io/deliveredge-ndr-rescue/#/cases/DE-8042) · [90-second walkthrough and evaluation](docs/RELEASE.md) · [Sample retry CSV](docs/example-retries.csv)
+
+## Phase 5 release
+
+The static dashboard handles fictional shipments in one tab. **Results & CSV** shows simulated contacts, replies, holds, refusals and approvals. Download its template, select a fictional CSV, review validation messages and confirm the valid rows. Use unique DE- numbers, blank phone fields, single-line records and time-zone-qualified deadlines. Open **Retry queue** to export approved rows only. Reloading clears imported data and decisions.
+
+Local verification covered 22 automated tests. The rules matched 299 of 300 supplied action labels and 97 of 97 requested retry dates and slots. These are sample-set results. Successful deliveries and cost per rescue remain unmeasured. The separate SQLite operator desk runs locally. Live sandbox calls are unverified.
+
 ## Run the local demo
 
 Run this command in the project root with Node.js 24.2+ or 26. No install or account is required.
@@ -21,7 +29,7 @@ Open [Failed deliveries](http://127.0.0.1:5173/cases) and leave the terminal run
 4. Compare both versions. Confirm approval and check one entry in the retry queue.
 5. Reset the demo between trials. Try **कल दोपहर**, **நாளை காலை**, **Call me first**, **Pay online**, **Refuse delivery** or **STOP**. STOP takes effect immediately in this tab. A refusal requires a reason. Callback, payment and unknown requests go on hold.
 
-Only DE-8042 is interactive. Local keyword rules recognize selected English, Hinglish, Hindi and Tamil phrases. Structured fields capture the actual address and slot. The desk and field labels are English. Reload or reset clears all demo decisions, including opt-outs. No live messages, payments, model calls or TMS writes occur. See [the five-phase plan](docs/PHASES.md).
+DE-8042 and confirmed CSV imports are interactive. Local keyword rules recognize selected English, Hinglish, Hindi and Tamil phrases. Structured fields capture the actual address and slot. The desk and field labels are English. Reload or reset clears all demo decisions, including opt-outs. No live messages, payments, model calls or TMS writes occur. See [the five-phase plan](docs/PHASES.md).
 
 ### Dashboard controls
 
@@ -49,7 +57,7 @@ Run `node backend/server.mjs` with Node 26 and open [the local desk](http://127.
 3. Try “pay online” for operator review of a sandbox payment-mode change. No money is collected. “Call me” hands off to an operator. STOP locks contact immediately, even if syncing fails. Cross-shipment suppression depends on a shared customer identifier or phone. Without one, only the AWB is matched.
 4. Leave a waiting case alone. Contact is simulated at intake, with one reminder after 30 minutes and operator handoff after another 30 minutes while running.
 
-For sandbox mode, supply `TMS_KEY` through the server environment before launch. The desk polls open NDRs every minute. It expects an AWB per row and a boolean serviceable field for pin checks. Live sandbox access and response shapes remain unverified. Closed or externally changed shipments are not reconciled. Use test tenants only.
+For sandbox mode, supply `TMS_KEY` through the server environment before launch. The desk polls up to 20 pages of open NDRs per minute and resumes on the following tick. It expects an AWB per row and a boolean serviceable field for pin checks. Live sandbox access and response shapes remain unverified. Closed or externally changed shipments are not reconciled. Use test tenants only.
 
 Optional `LOCAL_MODEL` selects an installed Ollama model for internal hints. Only recognized language and intent categories enter the prompt. Rules control actions even if the model is offline. No live model run has been verified.
 

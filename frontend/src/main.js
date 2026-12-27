@@ -1,3 +1,4 @@
+import { metrics, exportQueue, preview, sample, limit } from './exchange.js';
 import { createCases } from './fixtures.js';
 import { interpret, demoSlots, parseReply, createCaseService, clampSplit, deadline, filterCases, splitBounds } from './cases.js';
 
@@ -192,7 +193,7 @@ function caseRow(item) {
   avatar.dataset.color = cases.indexOf(item) % 6;
   avatar.setAttribute('aria-hidden', 'true');
   $('.name', row).textContent = item.name;
-  $('.meta', row).textContent = item.id + ' · ' + item.city;
+  $('.meta', row).textContent = item.id + ' · ' + (item.city || 'CSV');
   $('.failure', row).textContent = item.reason + ' · ' + item.attempts + (item.attempts === 1 ? ' attempt' : ' attempts');
   $('.message span', row).textContent = item.reply || 'Awaiting reply';
   $('.action span', row).textContent = item.action;
@@ -234,6 +235,8 @@ function openQueue() {
     card.append(approved);
     entries.append(card);
   }
+  $('#download').disabled = !retries.length;
+  $('#export-error').textContent = '';
   $('#retry-list').showModal();
 }
 $('#retries').onclick = openQueue;
@@ -323,9 +326,12 @@ function openCustomer(item) {
     next.onclick = () => {
       const text = input.value.trim();
       if (!text) return input.focus();
-      const { kind, lang, slot } = interpret(text, Date.now());
+      const { kind, lang, slot, action } = interpret(text, Date.now());
       const words = translations[lang];
       bubble(text, true);
+      if (action === 'no_promise') bubble('I can only assist with delivery. I cannot promise discounts, refunds or free delivery.');
+      if (action === 'close_politely') bubble('I’m sorry for the trouble. I’ll leave this with our team.');
+      if (action === 'redirect') bubble('Please let us know if you need help with this delivery.');
       const delivery = kind === 'delivery';
       const refused = kind === 'refuse';
       const details = delivery || refused;
@@ -336,7 +342,7 @@ function openCustomer(item) {
         slots.value = slot;
         same.onchange();
         bubble('Rule-based · ' + words[0]);
-        bubble('Original · ' + item.street + ', ' + item.city);
+        bubble('Original · ' + [item.street,item.city].filter(Boolean).join(', '));
       } else if (refused) bubble('Rule-based · ' + words[1]);
       function review() {
         const fields = delivery ? { slot: slots.value, confirm: same.checked,
@@ -432,7 +438,7 @@ function renderJourney(item) {
     case 'review':
       $('.advice').hidden = true;
       $('#comparison').hidden = false;
-      $('#old-address').textContent = item.street + ', ' + item.city;
+      $('#old-address').textContent = [item.street,item.city].filter(Boolean).join(', ');
       $('#old-slot').textContent = item.slot;
       $('#new-address').textContent = item.request.address;
       $('#new-slot').textContent = item.request.slot;
@@ -477,7 +483,7 @@ function renderDetail() {
   $('#next').disabled = index === visible.length - 1;
   body.append($('#detail-template').content.cloneNode(true));
   $('#name').textContent = item.name;
-  $('#city').textContent = item.city;
+  $('#city').textContent = item.city || 'CSV import';
   $('#failure').textContent = item.reason;
   $('#attempts').textContent = item.attempts;
   $('#due').textContent = timeOfDay.format(item.dueAt);
@@ -492,16 +498,16 @@ function renderDetail() {
   $('#change span').textContent = item.change || '';
   $('#action').textContent = item.action;
   $('#explanation').textContent = item.explanation;
-  $('#address').textContent = item.street + ', ' + item.city;
+  $('#address').textContent = [item.street,item.city].filter(Boolean).join(', ');
   $('#slot').textContent = 'Original slot · ' + item.slot;
   function eventLine(at, text) {
     const p = document.createElement('p');
     p.textContent = fullTime.format(at) + ' · ' + text;
     $('#events').append(p);
   }
-  eventLine(item.failedAt, 'Attempt ' + item.attempts + ' failed');
+  eventLine(item.failedAt, item.imported ? 'CSV imported' : 'Attempt ' + item.attempts + ' failed');
   if (item.sentAt != null) {
-    eventLine(item.previousReplyAt, 'Customer replied');
+    if (item.previousReplyAt) eventLine(item.previousReplyAt, 'Customer replied');
     eventLine(item.sentAt, 'Contact simulated');
     const message = document.createElement('blockquote');
     message.textContent = item.message;
@@ -656,3 +662,65 @@ applyTheme();
 rows.dataset.density = density.value;
 renderList(true);
 setInterval(tick, 1000);
+
+function download(name, csv) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+$('#download').onclick = () => {
+  try { download('approved-retries.csv', exportQueue(service.retries)); }
+  catch (error) { $('#export-error').textContent = error.message; }
+};
+$('#sample').onclick = () => download('sample-shipments.csv',sample(Date.now()));
+const results = $('#results');
+const upload = $('#upload');
+const confirmImport = $('#import');
+const summary = $('#preview');
+let pendingRows = [];
+function discard() {
+  confirmImport.disabled = true;
+  summary.textContent = '';
+  pendingRows = [];
+}
+results.onclose = () => { upload.value = ''; discard(); };
+$('#report').onclick = () => {
+  const m = metrics(cases);
+  $('#metrics').replaceChildren();
+  for (const [label, value] of [['Contacted',m.contacts],['Replied',m.replies],['Approved',m.queued],['Approval rate',m.rate]]) {
+    const tile = document.createElement('div');
+    const count = document.createElement('b');
+    count.textContent = value;
+    tile.append(count,label);
+    $('#metrics').append(tile);
+  }
+  $('#breakdown').textContent = m.held + ' on hold · ' + m.declined + ' declined · ' + m.stopped + ' opted out';
+  results.showModal();
+};
+upload.onchange = async () => {
+  discard();
+  const file = upload.files[0];
+  if (!file) return;
+  try {
+    if (file.size > limit) throw Error('Maximum file size is 2 MiB');
+    const content = await file.arrayBuffer();
+    if (upload.files[0] !== file || !results.open) return;
+    const csv = new TextDecoder('utf-8',{fatal:true}).decode(content);
+    const {rows,errors} = preview(csv,cases,Date.now());
+    pendingRows = rows;
+    summary.textContent = [rows.length + ' valid · ' + errors.length + ' rejected',
+      ...errors, ...rows.map(c=>c.id + ' · ' + c.name + ' · ' + c.reason + ' · ' + fullTime.format(c.dueAt))].join('\n');
+    confirmImport.disabled = !rows.length;
+  } catch (error) { summary.textContent = error.message; }
+};
+confirmImport.onclick = () => {
+  if (!pendingRows.length) return;
+  const first = pendingRows[0];
+  service.add(pendingRows);
+  cases = service.cases;
+  results.close();
+  clearFilters();
+  openCase(first);
+};

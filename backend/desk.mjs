@@ -35,6 +35,7 @@ export class Desk {
   constructor(file, api, clock = Date.now) {
     this.api = api;
     this.now = clock;
+    this.page = 1;
     this.db = new DatabaseSync(file);
     this.db.exec('CREATE TABLE IF NOT EXISTS cases (awb TEXT PRIMARY KEY, data TEXT)');
   }
@@ -48,10 +49,11 @@ export class Desk {
   ingest(row) {
     const awb = String(row.awb ?? '');
     if (!/^[\w-]{1,64}$/.test(awb)) throw Error('Invalid shipment ID');
-    const lang = ({hindi:'hi', tamil:'ta', hinglish:'mix'})[String(row.language).toLowerCase()] || row.language;
+    const language = row.language || row.customer?.preferred_language;
+    const lang = ({hindi:'hi', tamil:'ta', hinglish:'mix'})[String(language).toLowerCase()] || language;
     const c = { awb, state: row.opted_out ? 'stop' : 'waiting', history: [], customer: row.customer_id || row.phone || row.customer?.phone || awb,
       prompt: Object.hasOwn(prompts,lang) ? prompts[lang] : prompts.en };
-    if (this.list().some(x => x.customer === c.customer && x.state === 'stop')) c.state = 'stop';
+    if (this.db.prepare("SELECT 1 FROM cases WHERE json_extract(data,'$.state')='stop' AND json_extract(data,'$.customer')=?").get(c.customer)) c.state = 'stop';
     if (c.state === 'stop') {
       for (const x of this.list().filter(x => x.customer === c.customer && x.state !== 'stop'))
         this.save({...x, state:'stop', pending:[]});
@@ -59,15 +61,16 @@ export class Desk {
     this.db.prepare('INSERT OR IGNORE INTO cases VALUES (?,?)').run(awb, JSON.stringify(c));
   }
   async poll() {
-    let page = 1;
-    do {
-      const data = await this.api('/ndr?status=open&page=' + page + '&per_page=50');
+    // Reserve headroom for operator writes and resume on the next minute.
+    for (let n = 0; n < 20; n++) {
+      const data = await this.api('/ndr?status=open&page=' + this.page + '&per_page=50');
       const rows = data.items ?? data.events ?? data.data ?? data.ndrs ?? data;
       if (!Array.isArray(rows)) throw Error('Unexpected NDR response');
       for (const row of rows) this.ingest(row);
-      this.tick();
-      page = Number(data.next_page);
-    } while (page && page <= 100);
+      this.page = Number(data.next_page) || 1;
+      if (this.page === 1) break;
+    }
+    this.tick();
   }
   tick() {
     for (const c of this.list()) {
@@ -103,7 +106,7 @@ export class Desk {
     }
     if (!input.text?.trim() || input.text.length > 600) throw Error('Enter a short reply');
     c.history.push({at:this.now(), text:input.text});
-    c.kind = route.kind;
+    c.kind = route.kind === 'unclear' ? route.action || 'unclear' : route.kind;
     c.lang = route.lang;
     c.assist = await assist(route);
     c.slot = null;

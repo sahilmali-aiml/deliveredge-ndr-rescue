@@ -52,7 +52,7 @@ test('local server handles dashboard routes and serves only app assets', async t
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
   const base = 'http://127.0.0.1:' + server.address().port;
-  for (const route of ['/', '/cases', '/cases/DE-8042', '/src/styles.css', '/src/main.js', '/src/cases.js', '/src/fixtures.js', '/logo.svg']) {
+  for (const route of ['/', '/cases', '/cases/DE-8042', '/src/exchange.js', '/src/styles.css', '/src/main.js', '/src/cases.js', '/src/fixtures.js', '/logo.svg']) {
     const response = await fetch(base + route);
     assert.equal(response.status, 200);
     assert.ok((await response.text()).length > 0);

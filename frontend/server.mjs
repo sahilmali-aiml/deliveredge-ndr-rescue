@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
-const assets = new Set(['/src/main.js', '/src/cases.js', '/src/fixtures.js', '/src/styles.css', '/logo.svg']);
+const assets = new Set(['/src/exchange.js', '/src/main.js', '/src/cases.js', '/src/fixtures.js', '/src/styles.css', '/logo.svg']);
 
 export const server = createServer(async (req, res) => {
   const path = req.url.split('?')[0];

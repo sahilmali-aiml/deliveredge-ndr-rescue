@@ -1,6 +1,6 @@
 # Implementation phases
 
-The five-phase schedule below supersedes earlier numbering in the original guides. Phases 1 and 2 are published. Phase 3 covers the interactive local demo.
+The five-phase schedule below supersedes earlier numbering in the original guides. Phases 1–4 are published on main. Phase 5 adds the public CSV workflow and offline evaluation.
 
 | Phase | Work and dependencies | Exit check |
 | --- | --- | --- |
@@ -12,6 +12,8 @@ The five-phase schedule below supersedes earlier numbering in the original guide
 
 ## Review script
 
-Use the current [README](../README.md) for the chat demo. Phase 4 adds sandbox verification. Phase 5 includes the final hosted review and submission. There are no further numbered phases.
+Use the current [README](../README.md) for the chat demo. Phase 4 adds a local desk and sandbox adapter. Phase 5 includes the final hosted review and submission. There are no further numbered phases.
 
 Phase 4 implementation and simulator checks passed locally. Live sandbox verification remains open. See the [recovery desk instructions](../README.md#phase-4-recovery-desk).
+
+See the [Phase 5 release review](RELEASE.md) for the reproducible checks, measured results, demo and remaining pilot gates.
