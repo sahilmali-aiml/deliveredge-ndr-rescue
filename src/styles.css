@@ -466,3 +466,25 @@ dialog form { justify-content: end; }
 #chat-error { color: var(--urgent); }
 #continue { margin-left: auto; padding-inline: 12px; }
 #reply, #change, .compare p, #entries p, #final-values p, .instructions { overflow-wrap: anywhere; }
+
+#report { white-space: nowrap; }
+#results { width: min(560px,95%); }
+#results label { display: block; margin: 16px 0 6px; color: var(--secondary); }
+#upload { width: 100%; padding: 10px; border: 1px dashed var(--handle); border-radius: 8px; }
+#preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; margin: 14px 0; }
+#metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-top: 16px; }
+#metrics div { color: var(--secondary); font-size: 13px; background: var(--soft); padding: 12px; border-radius: 10px; }
+#metrics b { display: block; color: var(--primary); font-size: 24px; }
+#breakdown { padding-bottom: 12px; border-bottom: 1px solid var(--divider); }
+#download { margin-top: 12px; }
+#export-error { color: var(--urgent); }
+@media(max-width: 1020px) {
+  .heading { flex-wrap: wrap; gap: 8px; }
+  .heading > div:first-child { width: 100%; }
+  #reset { margin-left: 0; }
+  .views { margin-left: auto; }
+}
+@media(max-width: 540px) {
+  #metrics { grid-template-columns: repeat(2,1fr); }
+  #report { padding-inline: 8px; }
+}

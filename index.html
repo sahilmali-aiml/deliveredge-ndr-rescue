@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Failed deliveries · DeliverEdge AI</title>
   <link rel="icon" href="./logo.svg">
-  <link rel="stylesheet" href="./src/styles.css">
-  <script type="module" src="./src/main.js"></script>
+  <link rel="stylesheet" href="./src/styles.css?v=5">
+  <script type="module" src="./src/main.js?v=5"></script>
 </head>
 <body>
   <header>
@@ -33,6 +33,7 @@
         </div>
       </div>
       <button id="reset"><i data-icon="reset"></i>Reset demo</button>
+      <button id="report" aria-haspopup="dialog">Results &amp; CSV</button>
       <button id="retries" aria-haspopup="dialog"><i data-icon="list"></i>Retry queue <span class="count">0</span></button>
       <div class="views" role="group" aria-label="Workspace layout">
         <button data-layout="list" aria-label="List only" title="List only"><i data-icon="list"></i></button>
@@ -127,8 +128,23 @@
       <div class="eyebrow">Demo mode · This tab only</div>
       <h2 id="retry-title">Retry queue <span class="count">0</span></h2>
       <div id="entries"></div>
+      <button id="download" class="primary">Export approved CSV</button><div role="alert" id="export-error"></div>
       <p class="fine">Reloading or resetting the demo clears the queue. Nothing is dispatched.</p>
       <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
+    <dialog class="flow-modal" id="results" aria-labelledby="report-title">
+      <div class="eyebrow">Demo · Current session</div>
+      <h2 id="report-title">Recovery results</h2>
+      <div id="metrics"></div>
+      <p id="breakdown"></p>
+      <p class="fine">Approval rate uses simulated contacts. No delivery outcomes are available. Demo spend is ₹0. Cost per successful delivery is unknown.</p>
+      <h3>Import fictional shipments</h3>
+      <p class="fine">Use DE- numbers and blank phones. Choose address_incomplete, customer_unavailable, access_restricted or no_answer. CSV stays in this tab. Reset or reload clears it.</p>
+      <button id="sample">Download template</button>
+      <label for="upload">UTF-8 CSV · Up to 2 MiB and 2,000 rows</label>
+      <input id="upload" type="file" accept=".csv,text/csv">
+      <div id="preview" role="status"></div>
+      <form method="dialog"><button autofocus>Close</button><button type="button" id="import" class="primary" disabled>Import valid rows</button></form>
     </dialog>
     <dialog id="confirm" aria-label="Reset demo">
       <h2>Reset demo?</h2>

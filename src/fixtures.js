@@ -1,4 +1,4 @@
-import { minute } from './cases.js';
+import { minute } from './cases.js?v=5';
 
 // All names, locations, replies and timings are fictional. Times share one demo clock.
 const examples = [
