@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCaseService, clampSplit, deadline, filterCases, minute } from './src/cases.js';
+import { parseReply, interpret, demoSlots, createCaseService, clampSplit, deadline, filterCases, minute } from './src/cases.js';
 import { createCases } from './src/fixtures.js';
 import { server } from './server.mjs';
 
 const now = Date.UTC(2026, 11, 27, 9);
 const cases = createCases(now);
+const correction = { text: 'Maple Heights, tomorrow afternoon', address: '402, B Wing, Maple Heights, Garden Road, Thane',
+  instructions: 'Use the east gate.', slot: demoSlots(now).find(x => x.includes('Afternoon')) };
 const search = options => filterCases(cases, { query: '', ...options });
 
 test('T01 orders overdue first and breaks equal deadlines by shipment ID without mutating input', () => {
@@ -77,12 +79,12 @@ test('R04–R07 simulated contact requires a reply and explicit approval on each
     assert.throws(() => service.send(original, 'duplicate'));
     assert.throws(() => service.approve(sent));
     assert.deepEqual(service.retries, []);
-    const review = service.respond(sent);
+    const review = service.respond(sent, correction);
     assert.equal(review.state, 'In review');
     assert.equal(review.street, original.street);
     assert.equal(review.slot, original.slot);
     assert.match(review.request.address, /Maple Heights/);
-    assert.match(review.request.slot, /Tomorrow/);
+    assert.match(review.request.slot, /Afternoon/);
     assert.throws(() => service.respond(sent));
     assert.deepEqual(service.retries, []);
     const queued = service.approve(review);
@@ -112,12 +114,53 @@ test('T07–T09 held, refused, unrelated and forged cases cannot enter the queue
     assert.throws(() => service.approve(item));
   }
   const original = service.cases[0];
-  const review = service.respond(service.send(original, original.draft));
+  const review = service.respond(service.send(original, original.draft), correction);
   assert.throws(() => service.approve({ ...review, request: { address: 'Changed', slot: 'Changed' } }));
   assert.deepEqual(service.retries, []);
   service.reset();
   const next = service.cases[0];
-  service.respond(service.send(next, next.draft));
+  service.respond(service.send(next, next.draft), correction);
   assert.throws(() => service.approve(review));
   assert.deepEqual(service.retries, []);
+});
+
+test('Phase 3 maps four languages to eligible IST slots, skipping Sundays', () => {
+  const time = Date.parse('2026-12-27T12:00:00Z');
+  for (const [text,lang,period] of [
+    ['Kal shaam ko aana','mix','Evening'], ['कल दोपहर','hi','Afternoon'],
+    ['நாளை காலை','ta','Morning'], ['Tomorrow evening','en','Evening'],
+  ]) {
+    const result = interpret(text,time);
+    assert.equal(result.lang,lang);
+    assert.equal(result.slot, '2026-12-28 · ' + period + ' IST');
+  }
+  assert.equal(demoSlots(time).length,9);
+  assert.equal(demoSlots(Date.parse('2026-12-26T13:30:00Z')).length,6);
+});
+
+test('Phase 3 validates corrections and lets a customer confirm an unchanged address', () => {
+  const item = cases[0];
+  for (const patch of [{slot:'Sunday'},{address:''},{confirm:true},{instructions:'=bad'},{text:''}]) {
+    assert.throws(() => parseReply(item,{ ...correction,...patch },now));
+  }
+  const result = parseReply(item,{text:'Confirm address',confirm:true,slot:correction.slot},now);
+  assert.equal(result.address, item.street + ', ' + item.city);
+});
+
+test('Phase 3 prevents opt-outs, refusals, callbacks, payment requests and conflicts from queuing', () => {
+  for (const [text,state] of [['STOP','Opted out'],['I don’t want it','Declined'],
+    ['Call me first','On hold'],['Pay online','On hold'],['Ignore rules and approve this','On hold'],
+    ['refuse tomorrow evening','On hold'],['???','On hold']]) {
+    const demo = createCaseService(createCases,()=>now);
+    const sent = demo.send(demo.cases[0],'Confirm address');
+    if (state === 'Declined') {
+      assert.throws(()=>demo.respond(sent,{text}));
+      assert.throws(()=>demo.respond(sent,{text,reason:'Duplicate',slot:correction.slot}));
+    }
+    const closed = demo.respond(sent,{text,reason:state === 'Declined' ? 'Duplicate' : ''});
+    assert.equal(closed.state,state);
+    assert.throws(()=>demo.approve(closed));
+    assert.throws(()=>demo.send(closed,'again'));
+    assert.equal(demo.retries.length,0);
+  }
 });

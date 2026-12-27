@@ -1,5 +1,5 @@
 # DeliverEdge AI
-AI-powered multilingual NDR recovery platform that automates failed delivery resolution through conversational agents, reliable TMS integration and real-time logistics operations monitoring.
+A multilingual failed-delivery demo with rule-based customer chat and operator approval.
 
 ## Run the local demo
 
@@ -11,15 +11,17 @@ node frontend/server.mjs
 
 Open [Failed deliveries](http://127.0.0.1:5173/cases) and leave the terminal running. Press Ctrl+C to stop. The local server serves only dashboard assets on loopback. Use the server URL because the browser loads JavaScript modules.
 
-### Phase 2 walkthrough
+### Phase 3 walkthrough
 
-1. Open [DE-8042](http://127.0.0.1:5173/cases/DE-8042). The other 11 fictional cases are available for browsing. The **Retry queue** starts at zero.
-2. Choose **Edit draft** to change the message if needed. Select **Simulate send** to see the customer view. You can return to the operator and reopen the customer view without sending twice.
-3. Select **Submit reply**. The scripted customer adds Maple Heights, requests tomorrow from 2 to 5 pm and keeps the east gate instruction. Compare the original shipment and the customer request. The queue is still empty.
-4. Select **Approve retry**. Cancelling leaves the case in review. **Confirm approval** adds one entry. Open **Retry queue** to check the approved destination, time, instructions and timestamp. Repeated approval cannot duplicate the entry.
-5. Use **Reset demo** from the case list to repeat. On a phone, choose **Back to cases** first.
+[Open the public demo](https://sahilmali-aiml.github.io/deliveredge-ndr-rescue/#/cases/DE-8042) or open DE-8042 locally. Use fictional data only.
 
-The service runs in memory in one tab. Reloading or resetting clears replies, draft edits, decisions and the queue. The demo makes no external contact, bookings or dispatches. The customer form, durable storage and CSV export belong to later phases.
+1. Edit the message if needed. Choose **Simulate send**.
+2. Type **Kal shaam ko aana** and choose **Send reply**. Review the suggested evening slot. If unavailable, select another offered time. Slots use IST, exclude Sundays and cover today through three days ahead.
+3. Enter **402, B Wing, Maple Heights, Garden Road, Thane** and optional gate instructions, or explicitly confirm the displayed address. Choose **Review**, **Submit request**, then **Return to desk**.
+4. Compare both versions. Confirm approval and check one entry in the retry queue.
+5. Reset the demo between trials. Try **कल दोपहर**, **நாளை காலை**, **Call me first**, **Pay online**, **Refuse delivery** or **STOP**. STOP takes effect immediately in this tab. A refusal requires a reason. Callback, payment and unknown requests go on hold.
+
+Only DE-8042 is interactive. Local keyword rules recognize selected English, Hinglish, Hindi and Tamil phrases. Structured fields capture the actual address and slot. The desk and field labels are English. Reload or reset clears all demo decisions, including opt-outs. No live messages, payments, model calls or TMS writes occur. See [the five-phase plan](docs/PHASES.md).
 
 ### Dashboard controls
 
@@ -30,7 +32,7 @@ The service runs in memory in one tab. Reloading or resetting clears replies, dr
 
 ### Verification on 27 December 2026
 
-Run `node --test frontend/dashboard.test.mjs` from the project root. All seven checks passed on Windows with Node 26.13.1. Five cover urgency and equal deadlines (T01), search and filtering (R01), pane limits (R02) and local server routes. Two cover the simulated journey (R04–R07), duplicate approvals, reset, stale submissions and rejected held, refused or modified records (T07–T09).
+Run `node --test frontend/dashboard.test.mjs` from the project root. All ten checks passed on Windows with Node 26.13.1. Five cover urgency and equal deadlines (T01), search and filtering (R01), pane limits (R02) and local server routes. Three cover chat routing, validation and blocked outcomes. Two cover the simulated journey (R04–R07), duplicate approvals, reset, stale submissions and rejected held, refused or modified records (T07–T09).
 
 The in-app browser loaded the actual local dashboard for Phase 2. Two runs of DE-8042 showed zero entries before confirmation and one after a double-click on **Confirm approval**. The queue showed the corrected address, slot and instructions. An edited message reached the customer view. Closing and reopening that view worked, cancellation preserved the review, reset restored the default draft and reload cleared the queue. Both wide and narrow layouts were exercised.
 

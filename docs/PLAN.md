@@ -1,6 +1,6 @@
 # DeliverEdge AI | Revised project plan
 
-27 December 2026 · Revision 1 · Planning complete · Implementation pending
+27 December 2026 · Revision 2 · Five-phase delivery
 
 ## 01 / Product direction
 
@@ -20,7 +20,7 @@ Keep the budget at ₹0. The demo must work without a paid key, trial, hosted da
 
 ### Decision status
 
-The five discussion rounds settled the product choices. The proposed stack, schema, visual tokens and test limits are engineering defaults for review. Only the design prototype exists today. No application or live service has been delivered.
+The five discussion rounds settled the product choices. The proposed stack, schema, visual tokens and test limits are engineering defaults for review. The public demo uses fictional cases and in-memory decisions.
 
 ## 02 / Operator and customer experience
 
@@ -44,23 +44,7 @@ Demo Mode simulates both sides with fictional records. Live Mode lets an operato
 
 ## 03 / Delivery sequence
 
-Keep the eight agreed phases. Build a narrow working journey early, then replace its simulated steps with complete screens and persistent operations.
-
-### 1–2 / Dashboard and first journey
-
-Build the responsive queue with sample cases and adjustable panes. Connect one case to a simulated customer reply, a review decision and a temporary queue. Confirm the retry cannot appear before approval.
-
-### 3–4 / Customer response and review
-
-Complete the mobile form with all four choices. Save requests separately from original details. Add operator review and persistent queue entries. Test duplicate submissions, refusals and conflicting changes.
-
-### 5–6 / Data exchange and AI
-
-Preview CSV imports, explain invalid rows and export approved retries. Add case summaries, recommended actions, editable drafts and warnings. With AI offline, label rule-based guidance and keep the workflow usable.
-
-### 7–8 / Local review and hosted pilot
-
-Run the full local demonstration first. Only then evaluate a hosted pilot with secure operator access, expiring links, isolated data and a verified free deployment path. Pause the pilot if any prerequisite is missing.
+See [PHASES.md](PHASES.md) for the revised five milestones. The dashboard and first scripted journey lead into interactive chat in Phase 3, sandbox integration in Phase 4 and evaluation and release in Phase 5.
 
 ## 04 / Build decisions and evidence
 
@@ -76,7 +60,7 @@ Record test results for a successful retry, a refusal, a callback, duplicate app
 
 ### What to build next
 
-Start Phase 1 with synthetic cases and a working split view. Use the existing HTML review as a visual reference. Keep future folders and services on paper until needed. Record actual progress in MEMORY.md when requested.
+Continue from the latest verified milestone in PHASES.md and the repository history.
 
 ### Reading order
 
@@ -85,7 +69,7 @@ Start with PRD and PHASES. Pair DESIGN_SYSTEM with FRONTEND. Read ARCHITECTURE, 
 ## Document index
 
 - [PRD.md](PRD.md) — Users, requirements and acceptance criteria
-- [PHASES.md](PHASES.md) — Eight delivery milestones
+- [PHASES.md](PHASES.md) — Five delivery milestones
 - [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — Theme, colour and typography
 - [FRONTEND.md](FRONTEND.md) — Screens, interactions and states
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Stack, boundaries and file layout

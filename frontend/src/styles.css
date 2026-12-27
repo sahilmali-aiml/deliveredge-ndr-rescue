@@ -444,3 +444,25 @@ dialog form { justify-content: end; }
   #retries { padding: 0 10px; }
   .flow-modal { padding: 18px; }
 }
+
+#customer { width: min(510px, 95%); }
+#customer h3 { margin: 12px 0 6px; }
+#customer p { overflow-wrap: anywhere; }
+#customer .mine, #customer .agent, #outgoing {
+  border-radius: 12px; padding: 10px 14px; background: var(--soft);
+  margin: 8px 24px 10px 0; white-space: pre-wrap;
+}
+#customer .mine { margin: 8px 0 10px 24px; color: var(--on-primary); background: var(--primary); }
+#quick, .chat-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+#quick button { font-size: 13px; border-radius: 22px; color: var(--primary); }
+#customer label { display: block; font-weight: 600; margin-top: 12px; }
+#fields input:not([type=checkbox]), #fields select {
+  background: var(--soft); color: var(--text); display: block; padding: 10px;
+  border-radius: 8px; border: 1px solid var(--divider); width: 100%; min-height: 44px;
+  font: inherit; font-weight: 400; margin-top: 6px;
+}
+#fields input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; }
+#fields input:focus-visible { outline: 2px solid var(--primary) !important; }
+#chat-error { color: var(--urgent); }
+#continue { margin-left: auto; padding-inline: 12px; }
+#reply, #change, .compare p, #entries p, #final-values p, .instructions { overflow-wrap: anywhere; }

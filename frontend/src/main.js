@@ -1,5 +1,5 @@
 import { createCases } from './fixtures.js';
-import { createCaseService, clampSplit, deadline, filterCases, splitBounds } from './cases.js';
+import { interpret, demoSlots, parseReply, createCaseService, clampSplit, deadline, filterCases, splitBounds } from './cases.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -269,12 +269,117 @@ function updateJourney(command) {
 function openCustomer(item) {
   const dialog = $('#customer');
   $('#outgoing').textContent = item.message;
-  $('#scripted').textContent = item.script.reply;
-  $('#submit-reply').onclick = () => {
-    dialog.close();
-    updateJourney(() => service.respond(item));
+  const log = $('#chat-log');
+  const input = $('#reply-text');
+  const next = $('#continue');
+  const edit = $('#revise');
+  const error = $('#chat-error');
+  const same = $('#same');
+  const slots = $('#window');
+  const locationField = $('#new-location');
+  const notes = $('#notes');
+  const reason = $('#decline-reason');
+  const label = {
+    callback: 'Callback requested', unclear: 'An operator will review your message.',
+    prepaid: 'Prepaid request for the operator', refuse: 'Decline delivery', stop: 'Contact stopped',
   };
+  const translations = {
+    en: ['Confirm your address and choose a delivery slot.', 'Why are you declining?', 'Request received for review.', 'Messages stopped.'],
+    mix: ['Address confirm karein aur slot chunein.', 'Delivery kyun nahi chahiye?', 'Request review ke liye mil gayi.', 'Messages band kar diye.'],
+    hi: ['पता और समय चुनें।', 'डिलीवरी क्यों नहीं चाहिए?', 'अनुरोध समीक्षा के लिए मिला।', 'संदेश बंद कर दिए।'],
+    ta: ['முகவரியையும் நேரத்தையும் தேர்வு செய்யவும்.', 'ஏன் வேண்டாம்?', 'கோரிக்கை பெறப்பட்டது.', 'செய்திகள் நிறுத்தப்பட்டன.'],
+  };
+  function bubble(text, mine = false) {
+    const line = document.createElement('p');
+    line.className = mine ? 'mine' : 'agent';
+    line.textContent = text;
+    log.append(line);
+  }
+  function display(step, title) {
+    $('#compose').hidden = step !== 'write';
+    $('#fields').hidden = step !== 'fields';
+    edit.hidden = step === 'write' || step === 'receipt';
+    next.textContent = title;
+    error.hidden = true;
+    $('#leave').hidden = step === 'receipt';
+    next.scrollIntoView({ block: 'nearest' });
+  }
+  $('#leave').onclick = () => dialog.close();
+  $('#quick').replaceChildren();
+  for (const sample of ['Kal shaam ko aana', 'Change address', 'Confirm address', 'कल दोपहर', 'நாளை காலை', 'Call me first', 'Pay online', 'Refuse delivery', 'STOP']) {
+    const chip = document.createElement('button');
+    chip.textContent = sample;
+    chip.onclick = () => { input.value = sample; input.focus(); };
+    $('#quick').append(chip);
+  }
+  input.value = '';
+  same.checked = false;
+  same.onchange = () => { $('#address-label').hidden = same.checked; };
+  locationField.value = notes.value = reason.value = '';
+  function compose() {
+    log.replaceChildren();
+    display('write', 'Send reply');
+    input.focus();
+    next.onclick = () => {
+      const text = input.value.trim();
+      if (!text) return input.focus();
+      const { kind, lang, slot } = interpret(text, Date.now());
+      const words = translations[lang];
+      bubble(text, true);
+      const delivery = kind === 'delivery';
+      const refused = kind === 'refuse';
+      const details = delivery || refused;
+      $('#delivery-fields').hidden = !delivery;
+      $('#reason-label').hidden = !refused;
+      if (delivery) {
+        slots.replaceChildren(new Option('Choose a slot', ''), ...demoSlots(Date.now()).map(t => new Option(t,t)));
+        slots.value = slot;
+        same.onchange();
+        bubble('Rule-based · ' + words[0]);
+        bubble('Original · ' + item.street + ', ' + item.city);
+      } else if (refused) bubble('Rule-based · ' + words[1]);
+      function review() {
+        const fields = delivery ? { slot: slots.value, confirm: same.checked,
+          address: same.checked ? '' : locationField.value, instructions: notes.value }
+          : { reason: refused ? reason.value : '' };
+        let request;
+        try {
+          request = parseReply(item, { text, ...fields }, Date.now());
+        } catch (e) {
+          error.hidden = false;
+          error.textContent = e.message;
+          error.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        const preview = delivery ? [request.address, request.slot, request.instructions] : [label[kind], request.reason];
+        bubble(preview.filter(Boolean).join(' · '));
+        display('review', 'Submit request');
+        edit.onclick = () => { log.lastChild.remove(); if (details) ask(); else compose(); };
+        next.onclick = () => {
+          if (!updateJourney(() => service.respond(item, { text, ...fields }))) return dialog.close();
+          bubble(kind === 'stop' ? words[3] : words[2]);
+          display('receipt', 'Return to desk');
+          next.onclick = () => dialog.close();
+          next.focus();
+        };
+      }
+      function ask() {
+        display('fields', 'Review');
+        edit.onclick = compose;
+        next.onclick = review;
+      }
+      if (kind === 'stop') {
+        if (updateJourney(() => service.respond(item, { text }))) {
+          bubble(words[3]);
+          display('receipt', 'Return to desk');
+          next.onclick = () => dialog.close();
+        }
+      } else if (details) ask();
+      else review();
+    };
+  }
   dialog.showModal();
+  compose();
 }
 
 function confirmRetry(item) {
@@ -334,6 +439,10 @@ function renderJourney(item) {
       $('.instructions').textContent = 'Instructions · ' + item.request.instructions;
       advance.append(icon('check'), 'Approve retry');
       advance.onclick = () => confirmRetry(item);
+      break;
+    case 'closed':
+      advance.hidden = true;
+      hint.textContent = 'No retry created. ' + item.action;
       break;
     case 'queued':
       $('.advice').hidden = true;
@@ -477,7 +586,7 @@ $('#next').onclick = () => step(1);
 
 for (const attr of ['reason', 'state']) {
   const values = new Set(cases.map(item => item[attr]));
-  if (attr === 'state') values.add('Queued');
+  if (attr === 'state') for (const state of ['Queued','Declined','Opted out']) values.add(state);
   for (const value of [...values].sort()) $('#' + attr).add(new Option(value, value));
 }
 function refine(open) {

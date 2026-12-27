@@ -4,12 +4,7 @@ import { minute } from './cases.js';
 const examples = [
   {
     stage: 'contact',
-    script: Object.freeze({
-      reply: 'It’s Maple Heights, B Wing, Flat 402. Could you deliver tomorrow between 2 and 5 pm? Please use the east gate.',
-      address: '402, B Wing, Maple Heights, Garden Road, Thane',
-      slot: 'Tomorrow, 2 pm – 5 pm',
-      instructions: 'Use the east gate.',
-    }),
+    interactive: true,
     name: 'Aarav Shah', city: 'Thane', street: '402, B Wing, Garden Road', minutes: -12,
     reason: 'Address incomplete', attempts: 2,
     reply: 'Flat 402, B Wing. Please use the east gate.',
