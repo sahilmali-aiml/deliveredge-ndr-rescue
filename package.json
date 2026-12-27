@@ -1,0 +1,17 @@
+{
+  "name": "deliveredge-ndr-rescue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A multilingual failed-delivery simulator and local recovery desk.",
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "start": "node frontend/server.mjs",
+    "desk": "node backend/server.mjs",
+    "test": "node --test frontend/dashboard.test.mjs frontend/exchange.test.mjs backend/desk.test.mjs",
+    "evaluate": "node evaluate.mjs",
+    "build:pages": "node frontend/build-pages.mjs"
+  }
+}

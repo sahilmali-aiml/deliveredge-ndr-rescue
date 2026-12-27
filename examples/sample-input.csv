@@ -1,0 +1,5 @@
+shipment_id,customer_label,address,phone,reason,attempts,due_at
+DE-9201,Demo A,"Flat 12, Example Court, Thane",,address_incomplete,2,2026-12-27T23:45:00+05:30
+DE-9202,Demo B,"Unit 3, Sample Lane, Pune",,customer_unavailable,1,2026-12-28T10:30:00+05:30
+DE-9203,Demo C,"House 7, Example Park, Mumbai",,access_restricted,1,2026-12-28T13:00:00+05:30
+DE-9204,Demo D,"Room 8, Demo Road, Kalyan",,no_answer,2,2026-12-28T16:15:00+05:30

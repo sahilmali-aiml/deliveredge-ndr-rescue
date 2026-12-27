@@ -1,39 +1,19 @@
-# Security and privacy requirements
+# Privacy and operating limits
 
-These are proposed controls and release checks, not a security certification. Use only synthetic records in the local demonstration. Treat uploaded CSV values, customer messages and model output as untrusted.
+## Safe demonstration
 
-## Access boundaries
+Use synthetic data only. The public dashboard simulates contact and keeps shipment data in the browser tab. Reset or reload clears all decisions, including opt-outs. CSV downloads remain on the user's device. Keep the supplied evaluation datasets and database files out of Git.
 
-| Actor | Allowed | Denied |
-| --- | --- | --- |
-| Customer | View a masked reference and submit one reply for the linked case | Other cases, internal notes, operator decisions and exports |
-| Operator | Review assigned records, prepare contact, approve and export authorised cases | Other scopes, bypassing review and silently changing prior decisions |
-| AI adapter | Read minimum redacted context and return proposed text | Tokens, credentials, database writes, sending, approval and export |
+The CSV importer requires blank phone fields and checks size, columns, record count, IDs and deadlines. The exporter checks for formula prefixes and control characters. These checks cannot detect personal information entered into free-text fields.
 
-For the pilot, require operator authentication through a maintained provider or library, check access on each endpoint and object, and deny unrecognised permissions. Expire sessions and invalidate them on logout. Use HTTPS, secure HttpOnly cookies, an appropriate SameSite setting and CSRF protection for cookie-authenticated changes. Restrict origins to approved clients.
+## Local desk
 
-## Customer link lifecycle
+- The server binds to loopback. It checks the Host header and checks the origin of form submissions. It has no operator login or tenant access controls.
+- SQLite retains unencrypted shipment details and replies. Run the simulator only on a trusted machine with fictional records.
+- A STOP reply locks cases with the same customer identifier or phone. Without a shared identifier, matching falls back to the shipment ID. Check pending opt-out writes on linked cases and retry failures.
+- The optional Ollama request uses the intent and language categories. The prompt excludes the raw conversation, phone and address. Model output cannot perform actions.
+- Store a sandbox key only in the server environment or an ignored `.env`. Never put credentials into browser code, demos, issue reports or screenshots. The public site cannot access the server configuration.
 
-1. Generate an opaque high-entropy token with a standard secure library. Store only its digest and case binding. Proposed expiry is 24 hours or the case deadline, whichever is earlier. Block issuance after the deadline until an operator resolves timing.
-2. Keep the token out of logs, analytics and referrers. Prefer a URL fragment, exchange it via POST for a short restricted session and clear browser history state immediately. Apply no-store and no-referrer policies.
-3. Opening a link must not change delivery status or consume the reply. Validate the invitation again at submission. Atomically record one reply and mark it used. Revoke replaced invitations and their sessions.
-4. Rate-limit exchanges and submissions. Show one generic invalid-link response. A forwarded link may reach another person. Mask information and require operator verification of sensitive address changes before approval.
+## Before a real pilot
 
-## Files and privacy
-
-- Proposed demo limits are 2 MiB and 2,000 rows per CSV. Check size, parse structure and allowlisted columns server-side. Discard raw content after processing.
-- Use a CSV writer. Inspect spreadsheet-bound fields for formulas, including leading whitespace or control characters. Block unsafe exports with row-specific feedback until corrected. Quoting alone is insufficient. Test with the target spreadsheet reader.
-- Render text without raw HTML. Never include phone numbers, addresses, message bodies, raw tokens or secrets in logs, screenshots, prompts or issue reports.
-- Keep secrets outside source control. Limit backup access and encrypt pilot storage and backups. Establish a retention period, deletion owner and restore procedure before using customer data.
-- Before opening WhatsApp, show the destination and draft. Share only after operator action. Treat generated links as sensitive and avoid third-party tracking.
-
-## Pilot release gate
-
-Verify cross-case access denial, revoked and replayed links, logout, export restrictions and redacted logs. Confirm who may receive messages and what data may be retained. Test disabling live links, revoking sessions and restoring the last known good release. If a leak is suspected, stop sharing, revoke affected links, preserve sanitised evidence and assess impact before resuming.
-
-## Engineering references
-
-- [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
-- [OWASP token lifecycle guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) adapted for one-time links
-- [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
-- [OWASP spreadsheet formula injection](https://owasp.org/www-community/attacks/CSV_Injection)
+Require authenticated and scoped operator access, verified customer sessions, persistent consent enforcement, retention and deletion policies, encrypted storage and a tested restore procedure. Verify pincode responses, duplicate prevention and reconciliation against the live sandbox. Monitor failed syncs and courier outcomes. Keep actual messaging, payment collection and production dispatch disabled until those controls are verified.
