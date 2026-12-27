@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampSplit, deadline, filterCases, minute } from './src/cases.js';
+import { createCaseService, clampSplit, deadline, filterCases, minute } from './src/cases.js';
 import { createCases } from './src/fixtures.js';
 import { server } from './server.mjs';
 
@@ -58,4 +58,66 @@ test('local server handles dashboard routes and serves only app assets', async t
   for (const route of ['/server.mjs', '/docs/PLAN.md', '/.git/config', '/cases/invalid']) {
     assert.equal((await fetch(base + route)).status, 404);
   }
+});
+
+test('R04–R07 simulated contact requires a reply and explicit approval on each run', () => {
+  const service = createCaseService(createCases, () => now);
+  for (let run = 0; run < 2; run++) {
+    const original = service.cases[0];
+    assert.equal(original.id, 'DE-8042');
+    assert.equal(original.stage, 'contact');
+    assert.deepEqual(service.retries, []);
+    assert.throws(() => service.respond(original));
+    assert.throws(() => service.approve(original));
+    assert.throws(() => service.send(original, '   '));
+    const sent = service.send(original, 'Edited message');
+    assert.equal(sent.message, 'Edited message');
+    assert.equal(sent.reply, null);
+    assert.equal(sent.state, 'Awaiting reply');
+    assert.throws(() => service.send(original, 'duplicate'));
+    assert.throws(() => service.approve(sent));
+    assert.deepEqual(service.retries, []);
+    const review = service.respond(sent);
+    assert.equal(review.state, 'In review');
+    assert.equal(review.street, original.street);
+    assert.equal(review.slot, original.slot);
+    assert.match(review.request.address, /Maple Heights/);
+    assert.match(review.request.slot, /Tomorrow/);
+    assert.throws(() => service.respond(sent));
+    assert.deepEqual(service.retries, []);
+    const queued = service.approve(review);
+    assert.equal(queued.state, 'Queued');
+    assert.equal(service.approve(review), queued);
+    assert.equal(service.approve(queued), queued);
+    assert.deepEqual(service.retries, [{
+      id: 'DE-8042', address: review.request.address, slot: review.request.slot,
+      instructions: 'Use the east gate.', approvedAt: now,
+    }]);
+    assert.throws(() => { service.retries[0].address = 'Changed'; });
+    service.retries.pop();
+    assert.equal(service.retries.length, 1);
+    assert.equal(filterCases(service.cases, { query: '', state: 'Queued' }).length, 1);
+    assert.equal(filterCases(service.cases, { query: '', sort: 'urgent' }).at(-1), queued);
+    service.reset();
+    assert.throws(() => service.approve(review));
+    assert.deepEqual(service.retries, []);
+  }
+});
+
+test('T07–T09 held, refused, unrelated and forged cases cannot enter the queue', () => {
+  const service = createCaseService(createCases, () => now);
+  for (const item of service.cases.slice(1)) {
+    assert.throws(() => service.send(item, 'Unexpected message'));
+    assert.throws(() => service.respond(item));
+    assert.throws(() => service.approve(item));
+  }
+  const original = service.cases[0];
+  const review = service.respond(service.send(original, original.draft));
+  assert.throws(() => service.approve({ ...review, request: { address: 'Changed', slot: 'Changed' } }));
+  assert.deepEqual(service.retries, []);
+  service.reset();
+  const next = service.cases[0];
+  service.respond(service.send(next, next.draft));
+  assert.throws(() => service.approve(review));
+  assert.deepEqual(service.retries, []);
 });

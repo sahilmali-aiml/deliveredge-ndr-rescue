@@ -1,9 +1,11 @@
 import { createCases } from './fixtures.js';
-import { clampSplit, deadline, filterCases, splitBounds } from './cases.js';
+import { createCaseService, clampSplit, deadline, filterCases, splitBounds } from './cases.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 const paths = {
+  check: 'M4 12l5 5L20 6',
+  send: 'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3',
   down: 'm6 9 6 6 6-6', left: 'm15 6-6 6 6 6', right: 'm9 6 6 6-6 6',
   list: 'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1',
   split: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 4v16',
@@ -62,7 +64,8 @@ restoreOption(theme, prefs?.theme);
 restoreOption(density, prefs?.density);
 let ratio = Number.isFinite(prefs?.ratio) ? prefs.ratio : 54;
 let layout = ['list', 'detail'].includes(prefs?.layout) ? prefs.layout : 'split';
-let cases = createCases(Date.now());
+const service = createCaseService(createCases);
+let cases = service.cases;
 let visible = [];
 let selected = null;
 let phoneDetail = false;
@@ -160,6 +163,12 @@ const fullTime = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
 });
 function paintTime(el, item, now) {
+  if (item.stage === 'queued') {
+    el.className = 'time queued';
+    $('span', el).textContent = 'Queued';
+    el.title = 'Approved ' + fullTime.format(item.approvedAt);
+    return;
+  }
   const { level, label } = deadline(item.dueAt, now);
   el.className = 'time ' + level;
   if ($('span', el).textContent !== label) $('span', el).textContent = label;
@@ -167,7 +176,7 @@ function paintTime(el, item, now) {
 }
 function tick() {
   const now = Date.now();
-  const levels = cases.map(item => deadline(item.dueAt, now).level);
+  const levels = cases.filter(item => item.stage !== 'queued').map(item => deadline(item.dueAt, now).level);
   $('#total').textContent = cases.length + ' cases';
   $('#overdue').textContent = levels.filter(l => l === 'overdue').length + ' overdue';
   $('#soon').textContent = levels.filter(l => l === 'soon').length + ' due within 30 min';
@@ -187,8 +196,154 @@ function caseRow(item) {
   $('.failure', row).textContent = item.reason + ' · ' + item.attempts + (item.attempts === 1 ? ' attempt' : ' attempts');
   $('.message span', row).textContent = item.reply || 'Awaiting reply';
   $('.action span', row).textContent = item.action;
+  if (item.stage === 'queued') {
+    $('.action svg', row).replaceWith(icon('check'));
+    $('.action', row).classList.add('queued');
+    $('.time svg', row).replaceWith(icon('check'));
+  }
   row.onclick = () => openCase(item);
   return row;
+}
+
+function renderDestination(target, entry) {
+  target.replaceChildren();
+  const heading = document.createElement('h3');
+  heading.textContent = entry.id;
+  target.append(heading);
+  for (const value of [entry.address, entry.slot, entry.instructions]) {
+    const line = document.createElement('p');
+    line.textContent = value;
+    target.append(line);
+  }
+}
+
+function openQueue() {
+  const entries = $('#entries');
+  entries.replaceChildren();
+  const retries = service.retries;
+  if (!retries.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'No approved retries yet. Open DE-8042 to simulate a customer reply and review the request.';
+    entries.append(empty);
+  }
+  for (const entry of retries) {
+    const card = document.createElement('section');
+    renderDestination(card, entry);
+    const approved = document.createElement('small');
+    approved.textContent = 'Approved ' + fullTime.format(entry.approvedAt);
+    card.append(approved);
+    entries.append(card);
+  }
+  $('#retry-list').showModal();
+}
+$('#retries').onclick = openQueue;
+
+function updateJourney(command) {
+  let next;
+  try {
+    next = command();
+  } catch (error) {
+    const alert = $('#step-error');
+    alert.hidden = false;
+    alert.textContent = error.message;
+    alert.scrollIntoView({ block: 'nearest' });
+    return false;
+  }
+  cases = service.cases;
+  selected = next;
+  // Only release filters that would hide the case as it changes state.
+  if ($('#state').value && $('#state').value !== next.state) $('#state').value = '';
+  if (!filterCases([next], { query: $('#query').value }).length) $('#query').value = '';
+  renderList();
+  $('#notice').textContent = next.id + ' · ' + next.state + ' · Retry queue ' + service.retries.length;
+  if (next.stage === 'queued') {
+    $('.inline-queue').focus({ preventScroll: true });
+    $('#approved').scrollIntoView({ block: 'center' });
+  } else {
+    $('#advance').focus({ preventScroll: true });
+    if (next.stage === 'review') $('#comparison').scrollIntoView({ block: 'center' });
+  }
+  return true;
+}
+
+function openCustomer(item) {
+  const dialog = $('#customer');
+  $('#outgoing').textContent = item.message;
+  $('#scripted').textContent = item.script.reply;
+  $('#submit-reply').onclick = () => {
+    dialog.close();
+    updateJourney(() => service.respond(item));
+  };
+  dialog.showModal();
+}
+
+function confirmRetry(item) {
+  const dialog = $('#approval');
+  renderDestination($('#final-values'), { id: item.id, ...item.request });
+  const confirm = $('#approve');
+  confirm.disabled = false;
+  confirm.onclick = () => {
+    confirm.disabled = true;
+    dialog.close();
+    updateJourney(() => service.approve(item));
+  };
+  dialog.showModal();
+}
+
+function renderJourney(item) {
+  all('.count').forEach(el => { el.textContent = service.retries.length; });
+  $('#status').classList.toggle('queued', item.stage === 'queued');
+  if (!item.stage) return;
+  const advance = $('#advance');
+  const hint = $('#hint');
+  $('#journey').hidden = false;
+  $('.inline-queue').onclick = openQueue;
+  const actions = $('.steps');
+  switch (item.stage) {
+    case 'contact': {
+      const edit = $('#edit');
+      edit.classList.remove('primary');
+      actions.append(edit);
+      advance.append(icon('send'), 'Simulate send');
+      hint.textContent = 'Demo only. Send the draft to a simulated customer in this tab.';
+      const draft = $('#draft');
+      const saveDraft = draft.oninput;
+      draft.oninput = () => {
+        saveDraft();
+        advance.disabled = !draft.value.trim();
+        hint.textContent = advance.disabled ? 'Enter a message to simulate sending.' : 'Demo only. No real message will be sent.';
+      };
+      draft.oninput();
+      advance.onclick = () => {
+        if (updateJourney(() => service.send(item, draft.value))) openCustomer(selected);
+      };
+      break;
+    }
+    case 'waiting':
+      advance.append(icon('chat'), 'Open customer view');
+      hint.textContent = 'Simulated contact recorded. The retry queue stays empty until approval.';
+      advance.onclick = () => openCustomer(item);
+      break;
+    case 'review':
+      $('.advice').hidden = true;
+      $('#comparison').hidden = false;
+      $('#old-address').textContent = item.street + ', ' + item.city;
+      $('#old-slot').textContent = item.slot;
+      $('#new-address').textContent = item.request.address;
+      $('#new-slot').textContent = item.request.slot;
+      $('.instructions').textContent = 'Instructions · ' + item.request.instructions;
+      advance.append(icon('check'), 'Approve retry');
+      advance.onclick = () => confirmRetry(item);
+      break;
+    case 'queued':
+      $('.advice').hidden = true;
+      $('#approved').hidden = false;
+      $('.identity .time svg').replaceWith(icon('check'));
+      $('#exact').textContent = 'Approved ' + fullTime.format(item.approvedAt);
+      advance.hidden = true;
+      $('.inline-queue').classList.add('primary');
+      break;
+  }
 }
 
 function renderDetail() {
@@ -236,9 +391,17 @@ function renderDetail() {
     $('#events').append(p);
   }
   eventLine(item.failedAt, 'Attempt ' + item.attempts + ' failed');
+  if (item.sentAt != null) {
+    eventLine(item.previousReplyAt, 'Customer replied');
+    eventLine(item.sentAt, 'Contact simulated');
+    const message = document.createElement('blockquote');
+    message.textContent = item.message;
+    $('#events').append(message);
+  }
   if (item.reply) eventLine(item.repliedAt, 'Customer replied');
-  $('#draft-area').hidden = item.refusal === true;
-  if (!item.refusal) {
+  if (item.approvedAt != null) eventLine(item.approvedAt, 'Operator approved the retry');
+  $('#draft-area').hidden = item.refusal === true || item.sentAt != null;
+  if (!$('#draft-area').hidden) {
     const draft = $('#draft');
     draft.value = drafts.get(item.id) ?? item.draft;
     draft.oninput = () => drafts.set(item.id, draft.value);
@@ -256,6 +419,7 @@ function renderDetail() {
       $('#edit').focus();
     };
   }
+  renderJourney(item);
 }
 
 function show(item) {
@@ -313,6 +477,7 @@ $('#next').onclick = () => step(1);
 
 for (const attr of ['reason', 'state']) {
   const values = new Set(cases.map(item => item[attr]));
+  if (attr === 'state') values.add('Queued');
   for (const value of [...values].sort()) $('#' + attr).add(new Option(value, value));
 }
 function refine(open) {
@@ -371,7 +536,8 @@ $('#confirm').onclose = event => {
   event.target.returnValue = '';
   history.replaceState(null, '', '/cases');
   drafts.clear();
-  cases = createCases(Date.now());
+  service.reset();
+  cases = service.cases;
   refine(false);
   clearFilters();
   renderList(true);

@@ -33,6 +33,7 @@
         </div>
       </div>
       <button id="reset"><i data-icon="reset"></i>Reset demo</button>
+      <button id="retries" aria-haspopup="dialog"><i data-icon="list"></i>Retry queue <span class="count">0</span></button>
       <div class="views" role="group" aria-label="Workspace layout">
         <button data-layout="list" aria-label="List only" title="List only"><i data-icon="list"></i></button>
         <button data-layout="split" aria-label="Split view" title="Split view"><i data-icon="split"></i></button>
@@ -85,9 +86,40 @@
       </article>
     </div>
     <div class="sr-only" id="notice" role="status"></div>
-    <dialog id="confirm">
+    <dialog id="customer" class="flow-modal" aria-labelledby="customer-title">
+      <div class="eyebrow">Demo mode · Customer view</div>
+      <h2 id="customer-title">Delivery update</h2>
+      <small>Shipment ending in 8042</small>
+      <h3>Message from the delivery team</h3>
+      <p id="outgoing"></p>
+      <h3>Scripted customer reply</h3>
+      <blockquote id="scripted"></blockquote>
+      <p class="fine">This sends a sample request to the operator for review. No delivery is booked.</p>
+      <form method="dialog">
+        <button value="cancel">Back</button>
+        <button id="submit-reply" class="primary" type="button">Submit reply</button>
+      </form>
+    </dialog>
+    <dialog id="approval" class="flow-modal" aria-labelledby="approve-title">
+      <div class="eyebrow">Operator review · Demo mode</div>
+      <h2 id="approve-title">Approve this retry?</h2>
+      <div id="final-values"></div>
+      <p class="fine">Approval adds this shipment to the local retry queue. No courier will be dispatched.</p>
+      <form method="dialog">
+        <button autofocus>Cancel</button>
+        <button id="approve" class="primary" type="button">Confirm approval</button>
+      </form>
+    </dialog>
+    <dialog id="retry-list" class="flow-modal" aria-labelledby="retry-title">
+      <div class="eyebrow">Demo mode · This tab only</div>
+      <h2 id="retry-title">Retry queue <span class="count">0</span></h2>
+      <div id="entries"></div>
+      <p class="fine">Reloading or resetting the demo clears the queue. Nothing is dispatched.</p>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
+    <dialog id="confirm" aria-label="Reset demo">
       <h2>Reset demo?</h2>
-      <p>This clears draft edits and filters and restarts the sample deadlines. Your display preferences will stay the same.</p>
+      <p>This clears the retry queue, replies, draft edits and filters and restarts the sample deadlines. Your display preferences will stay the same.</p>
       <form method="dialog"><button autofocus>Cancel</button><button class="primary" value="reset">Reset demo</button></form>
     </dialog>
   </main>
@@ -122,6 +154,19 @@
       <h3 id="action"></h3>
       <p id="explanation"></p>
     </section>
+    <section id="comparison" hidden>
+      <h3>Review requested changes</h3>
+      <div class="compare">
+        <div><b>Original shipment</b><p id="old-address"></p><p id="old-slot"></p></div>
+        <div><b>Customer request</b><p id="new-address"></p><p id="new-slot"></p></div>
+      </div>
+      <p class="instructions"></p>
+      <small>Demo slot available · Operator approval required</small>
+    </section>
+    <section id="approved" hidden>
+      <h3><i data-icon="check"></i>Approved for retry</h3>
+      <p>One entry added to the demo queue. No courier has been dispatched.</p>
+    </section>
     <div id="draft-area">
       <button id="edit" class="primary" aria-controls="editor" aria-expanded="false"><i data-icon="edit"></i>Edit draft</button>
       <div id="editor" hidden>
@@ -130,6 +175,14 @@
         <small>Demo only. Edits stay in this tab until reload or reset. No messages are sent.</small>
         <button class="primary" id="done">Done</button>
       </div>
+    </div>
+    <div id="journey" hidden>
+      <div class="steps">
+        <button class="primary" id="advance"></button>
+        <button class="inline-queue">Retry queue <span class="count">0</span></button>
+      </div>
+      <small id="hint"></small>
+      <p id="step-error" role="alert" hidden></p>
     </div>
     <details id="shipment">
       <summary><i data-icon="box"></i>Original shipment<i data-icon="down"></i></summary>
