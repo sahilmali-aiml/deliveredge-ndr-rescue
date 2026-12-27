@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Failed deliveries · DeliverEdge AI</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/src/styles.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <img src="/logo.svg" width="36" height="36" alt="">
+      <strong>DeliverEdge <span>AI</span></strong>
+      <span class="context">Delivery operations</span>
+      <span class="demo"><i></i>Demo mode<span>Sample data</span></span>
+      <label class="picker theme" title="Theme">
+        <span id="theme-icon"></span><span id="theme-text"></span><i data-icon="down"></i>
+        <select id="theme" aria-label="Theme">
+          <option value="device">Use device theme</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <div>
+        <h1>Failed deliveries</h1>
+        <div class="summary">
+          <span id="total"></span><span><i class="dot overdue"></i><span id="overdue"></span></span>
+          <span><i class="dot soon"></i><span id="soon"></span></span>
+        </div>
+      </div>
+      <button id="reset"><i data-icon="reset"></i>Reset demo</button>
+      <div class="views" role="group" aria-label="Workspace layout">
+        <button data-layout="list" aria-label="List only" title="List only"><i data-icon="list"></i></button>
+        <button data-layout="split" aria-label="Split view" title="Split view"><i data-icon="split"></i></button>
+        <button data-layout="detail" aria-label="Detail only" title="Detail only"><i data-icon="panel"></i></button>
+      </div>
+    </div>
+    <div id="workspace">
+      <section id="queue" aria-label="Delivery cases">
+        <div class="toolbar">
+          <label class="search">
+            <i data-icon="search"></i>
+            <input id="query" type="search" aria-label="Search cases" placeholder="Search cases…" autocomplete="off">
+          </label>
+          <button id="filters" aria-expanded="false" aria-controls="refine" title="Filter cases" aria-label="Filters">
+            <i data-icon="filter"></i><span>Filters</span>
+          </button>
+          <label class="picker" title="Sort cases">
+            <i data-icon="sort"></i><span id="sort-text"></span><i data-icon="down"></i>
+            <select id="sort" aria-label="Sort cases">
+              <option value="urgent">Urgent first</option><option value="name">Name A–Z</option><option value="attempts">Most attempts</option>
+            </select>
+          </label>
+          <label class="picker density" title="Row density">
+            <i data-icon="density"></i><i data-icon="down"></i>
+            <select id="density" aria-label="Row density">
+              <option value="balanced">Balanced</option><option value="compact">Compact</option><option value="spacious">Spacious</option>
+            </select>
+          </label>
+        </div>
+        <div id="refine" hidden>
+          <label>Failure reason<select id="reason"><option value="">All reasons</option></select></label>
+          <label>Case status<select id="state"><option value="">All statuses</option></select></label>
+          <button id="clear">Clear filters</button>
+        </div>
+        <div id="result" role="status" class="sr-only"></div>
+        <div id="rows" tabindex="-1"></div>
+      </section>
+      <div id="separator" role="separator" tabindex="0" aria-label="Resize case list" title="Drag or use left and right arrows to resize" aria-orientation="vertical" aria-controls="queue"></div>
+      <article id="detail" aria-label="Case details" tabindex="-1">
+        <div class="detail-bar">
+          <button id="back"><i data-icon="left"></i>Back to cases</button>
+          <div id="reference"><i data-icon="box"></i><strong id="case-id"></strong><span id="status"></span></div>
+          <div class="paging">
+            <span id="position"></span>
+            <button id="prev" title="Previous case" aria-label="Previous case"><i data-icon="left"></i></button>
+            <button id="next" title="Next case" aria-label="Next case"><i data-icon="right"></i></button>
+          </div>
+        </div>
+        <div id="body"></div>
+      </article>
+    </div>
+    <div class="sr-only" id="notice" role="status"></div>
+    <dialog id="confirm">
+      <h2>Reset demo?</h2>
+      <p>This clears draft edits and filters and restarts the sample deadlines. Your display preferences will stay the same.</p>
+      <form method="dialog"><button autofocus>Cancel</button><button class="primary" value="reset">Reset demo</button></form>
+    </dialog>
+  </main>
+  <template id="row-template">
+    <button class="case">
+      <span class="avatar"></span>
+      <span class="row-main"><b class="name"></b><span class="meta"></span></span>
+      <span class="time"><i data-icon="clock"></i><span></span></span>
+      <span class="preview"><span class="failure"></span><span class="message"><i data-icon="chat"></i><span></span></span></span>
+      <span class="action"><i data-icon="spark"></i><span></span></span>
+    </button>
+  </template>
+  <template id="detail-template">
+    <div class="identity">
+      <h2 id="name"></h2>
+      <button class="time" aria-expanded="false" aria-controls="exact"><i data-icon="clock"></i><span></span></button>
+    </div>
+    <p id="exact" hidden></p>
+    <div class="location"><i data-icon="pin"></i><span id="city"></span></div>
+    <div class="facts">
+      <div><small>Failure reason</small><b id="failure"></b></div>
+      <div><small>Attempts</small><b id="attempts"></b></div>
+      <div><small>Deadline</small><b id="due"></b></div>
+    </div>
+    <section class="response">
+      <h3><i data-icon="chat"></i>Customer reply<time id="received"></time></h3>
+      <blockquote id="reply"></blockquote>
+      <p id="change"><b>Requested change</b> <span></span></p>
+    </section>
+    <section class="advice">
+      <div class="source"><i data-icon="spark"></i>Rule-based suggestion</div>
+      <h3 id="action"></h3>
+      <p id="explanation"></p>
+    </section>
+    <div id="draft-area">
+      <button id="edit" class="primary" aria-controls="editor" aria-expanded="false"><i data-icon="edit"></i>Edit draft</button>
+      <div id="editor" hidden>
+        <label for="draft">Message draft</label>
+        <textarea id="draft" rows="4"></textarea>
+        <small>Demo only. Edits stay in this tab until reload or reset. No messages are sent.</small>
+        <button class="primary" id="done">Done</button>
+      </div>
+    </div>
+    <details id="shipment">
+      <summary><i data-icon="box"></i>Original shipment<i data-icon="down"></i></summary>
+      <p id="address"></p><p id="slot"></p>
+    </details>
+    <details id="events">
+      <summary><i data-icon="history"></i>Case history<i data-icon="down"></i></summary>
+    </details>
+  </template>
+</body>
+</html>
